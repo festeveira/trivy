@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"crypto/rand"
+	"encoding/hex"
 
 	"golang.org/x/xerrors"
 
@@ -23,6 +25,15 @@ var (
 func initTempDir() (string, error) {
 	pid := os.Getpid()
 	tempDir := filepath.Join(os.TempDir(), fmt.Sprintf("trivy-%d", pid))
+
+	if (os.Getenv("TRIVY_ENABLE_RANDOM_TEMP_DIR")) == "true" {
+		randomBytes := make([]byte, 8)
+		if _, err := rand.Read(randomBytes); err != nil {
+			return "", xerrors.Errorf("failed to generate random string for temp dir name: %w", err)
+		}
+		randomStr := hex.EncodeToString(randomBytes)
+		tempDir = filepath.Join(os.TempDir(), fmt.Sprintf("trivy-%s", randomStr))
+	}
 
 	if err := os.MkdirAll(tempDir, 0o755); err != nil {
 		return "", xerrors.Errorf("failed to create temp dir: %w", err)
